@@ -1,6 +1,8 @@
 from __future__ import annotations
 
+# Tkinter base widgets and variables.
 import tkinter as tk
+# ttk provides themed Tk widgets (Frame, Button, Combobox, etc.).
 from tkinter import ttk
 from typing import Callable
 

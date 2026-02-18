@@ -2,6 +2,7 @@
 """Helper utilities to load pre-rendered shape icons for the FC output layer."""
 from __future__ import annotations
 
+# Path from pathlib for filesystem-safe path handling.
 from pathlib import Path
 from typing import Dict
 

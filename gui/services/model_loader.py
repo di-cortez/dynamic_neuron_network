@@ -4,57 +4,83 @@ import os
 import json
 import torch
 from torch import nn
-from experiments.dynamic_model_builder import DynamicCNN
+from pipeline.model_builder import DynamicCNN
 
 def load_model(model_path_str: str, state_device: torch.device) -> tuple[nn.Module, dict]:
     """
     Instantiates a DynamicCNN model by loading its architecture from the
     summary.txt file and its weights from the .pth file.
     """
-    
+
     # 1. Find the summary.txt file based on the model path
     model_dir = os.path.dirname(model_path_str)
     summary_path = os.path.join(model_dir, "summary.txt")
-    
+
     arch_spec = {}
     img_size = 40  # Default fallback
     num_classes = 6 # Default fallback
-    
-    try:
-        with open(summary_path, 'r') as f:
-            content = f.read()
-            
-            # Find the JSON blob for the architecture
-            json_start = content.find("{\n    \"cnn_depth\"")
-            if json_start == -1:
-                json_start = content.find("{\n  \"cnn_depth\"") # Try different indent
-                
-            json_end = content.find("\n}\n", json_start) + 2
-            
-            if json_start != -1 and json_end != -1:
-                arch_json = content[json_start:json_end]
-                arch_spec = json.loads(arch_json)
-                print("Loaded arch_spec from summary.txt.")
-            else:
-                raise Exception("Could not parse arch_spec JSON from summary.txt")
 
-            # Also try to parse img_size and num_classes
-            for line in content.splitlines():
-                if "- Image size:" in line:
-                    img_size = int(line.split(":")[-1].strip().split('x')[0])
-                if "- Class' number:" in line:
-                    num_classes = int(line.split(":")[-1].strip())
+    def _load_summary_json(path: str):
+        """Attempt to parse the new JSON summary format."""
+        try:
+            with open(path, 'r', encoding='utf-8') as f:
+                parsed = json.load(f)
+            if isinstance(parsed, list) and parsed:
+                return parsed[-1]  # take the latest run
+            if isinstance(parsed, dict):
+                return parsed
+        except Exception:
+            return None
+        return None
 
-    except Exception as e:
-        print(f"Warning: Could not load arch_spec from summary.txt: {e}")
-        print("Falling back to default architecture. This may cause errors.")
-        # Create a basic fallback arch_spec if needed
-        if not arch_spec:
-            arch_spec = {
-                'cnn_depth': 2, 'base_width': 16, 'kernel_size': 3,
-                'normalization': 'batchnorm', 'pooling': 'max', 'residuals': False,
-                'fc_layers': 2, 'fc_hidden_sizes': [128, 128], 'dropout': 0.0
-            }
+    summary_data = _load_summary_json(summary_path)
+
+    if summary_data:
+        arch_spec = {
+            'dataset': summary_data.get('dataset', {}),
+            'train_params': summary_data.get('train_params', {}),
+            'cnn_arch': summary_data.get('cnn_arch', {}),
+            'fcnn_arch': summary_data.get('fcnn_arch', {})
+        }
+        dataset_cfg = arch_spec.get('dataset', {})
+        img_size = dataset_cfg.get('image_size', img_size)
+        num_classes = dataset_cfg.get('num_classes', num_classes)
+        print("Loaded structured arch_spec from summary.txt.")
+    else:
+        # Legacy fallback: try to parse the old text summary
+        try:
+            with open(summary_path, 'r', encoding='utf-8') as f:
+                content = f.read()
+
+                json_start = content.find("{\n    \"cnn_depth\"")
+                if json_start == -1:
+                    json_start = content.find("{\n  \"cnn_depth\"") # Try different indent
+
+                json_end = content.find("\n}\n", json_start) + 2
+
+                if json_start != -1 and json_end != -1:
+                    arch_json = content[json_start:json_end]
+                    flat_arch = json.loads(arch_json)
+                    arch_spec = flat_arch
+                    print("Loaded arch_spec from legacy summary.txt.")
+                else:
+                    raise Exception("Could not parse arch_spec JSON from summary.txt")
+
+                for line in content.splitlines():
+                    if "- Image size:" in line:
+                        img_size = int(line.split(":")[-1].strip().split('x')[0])
+                    if "- Class' number:" in line:
+                        num_classes = int(line.split(":")[-1].strip())
+
+        except Exception as e:
+            print(f"Warning: Could not load arch_spec from summary.txt: {e}")
+            print("Falling back to default architecture. This may cause errors.")
+            if not arch_spec:
+                arch_spec = {
+                    'cnn_depth': 2, 'base_width': 16, 'kernel_size': 3,
+                    'normalization': 'batchnorm', 'pooling': 'max', 
+                    'fc_layers': 2, 'fc_hidden_sizes': [128, 128], 'dropout': 0.0
+                }
 
     # 2. Instantiate the model with the loaded architecture
     model = DynamicCNN(
@@ -130,4 +156,3 @@ def collect_layer_metadata(model: nn.Module) -> dict:
     fc_keys_with_size = [f"{k} {get_size_str(k)}" for k in fc_keys]
     
     return {"CNN": cnn_keys_with_size, "FC": fc_keys_with_size}
-

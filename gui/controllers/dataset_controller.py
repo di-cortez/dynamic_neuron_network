@@ -3,13 +3,28 @@ from __future__ import annotations
 import os
 from tkinter import messagebox
 import torch
-from collections import defaultdict
+from collections import defaultdict, Counter
 
-from core.utils import find_models_in_dataset, load_class_map
+from core.utils import find_datasets, find_models_in_dataset, load_class_map
 from gui.services import dataset_service, model_loader
 from gui.controllers import main_controller
 from gui.controllers.navigation_controller import enable_controls, update_image_filter
-from experiments.dynamic_model_builder import DynamicCNN
+from pipeline.model_builder import DynamicCNN
+
+
+def _build_model_display_map(models_found, dataset_path):
+    """Return a mapping display_name -> full_path; disambiguate duplicates."""
+    counts = Counter(os.path.basename(p) for p in models_found)
+    mapping = {}
+    for full_path in models_found:
+        base = os.path.basename(full_path)
+        if counts[base] == 1:
+            display = base
+        else:
+            rel = os.path.relpath(full_path, dataset_path)
+            display = rel.replace("\\", "/")
+        mapping[display] = full_path
+    return mapping
 
 def on_dataset_selected(app, event=None) -> None:
     dataset_path = app.dataset_selector.get()
@@ -25,9 +40,12 @@ def on_dataset_selected(app, event=None) -> None:
 
     try:
         models_found = find_models_in_dataset(dataset_path)
-        app.model_selector["values"] = models_found
-        if models_found:
-            app.model_selector.set(models_found[0])
+        model_map = _build_model_display_map(models_found, dataset_path)
+        app.model_path_map = model_map  # attach mapping for later lookup
+        display_models = list(model_map.keys())
+        app.model_selector["values"] = display_models
+        if display_models:
+            app.model_selector.set(display_models[0])
             load_model_and_data(app)
         else:
             app.status_var.set(f"Dataset selected, but no model (.pth) found in '{dataset_path}'.")
@@ -37,10 +55,11 @@ def on_dataset_selected(app, event=None) -> None:
 
 def load_model_and_data(app) -> None:
     dataset_path = app.dataset_selector.get()
-    model_path = app.model_selector.get()
-    if not dataset_path or not model_path:
+    model_display = app.model_selector.get()
+    if not dataset_path or not model_display:
         enable_controls(app, False)
         return
+    model_path = getattr(app, "model_path_map", {}).get(model_display, model_display)
 
     state = app.state
 
@@ -72,12 +91,10 @@ def load_model_and_data(app) -> None:
         num_classes = len(state.class_map)
 
         state.device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-        print(f"Using device: {state.device}")
         checkpoint = torch.load(model_path, map_location=state.device)
         
         # Check if it's the new checkpoint format
         if DynamicCNN and 'arch_spec' in checkpoint and 'model_state_dict' in checkpoint:
-            print("Detected new dynamic model checkpoint.")
             arch_spec = checkpoint['arch_spec']
             
             # Get size info from checkpoint, fall back to peeked values
@@ -94,7 +111,6 @@ def load_model_and_data(app) -> None:
         
         else:
             # Fallback for old SimpleCNN models
-            print("Detected old model format (or DynamicCNN not found). Loading with legacy loader.")
             state.model = model_loader.load_model(model_path, img_size=img_size, num_classes=num_classes)
         
         state.model.to(state.device)
@@ -104,7 +120,6 @@ def load_model_and_data(app) -> None:
         with torch.no_grad():
             dummy_input = torch.randn(1, 3, img_size, img_size).to(state.device)
             state.model(dummy_input)
-        print(f"Activation keys populated: {list(state.model.activations.keys())}")
         state.model_layers = model_loader.collect_layer_metadata(state.model)
 
         shape_names = sorted(state.class_map.values())
@@ -122,4 +137,28 @@ def load_model_and_data(app) -> None:
         enable_controls(app, False)
 
 
-__all__ = ["on_dataset_selected", "load_model_and_data"]
+def refresh_datasets(app) -> None:
+    """Reload datasets from disk and update selectors."""
+    current_dataset = app.dataset_selector.get()
+    datasets = find_datasets()
+    app.dataset_selector["values"] = datasets
+
+    if current_dataset and current_dataset in datasets:
+        app.dataset_selector.set(current_dataset)
+        on_dataset_selected(app)
+        return
+
+    if datasets:
+        app.dataset_selector.set(datasets[0])
+        on_dataset_selected(app)
+        return
+
+    app.dataset_selector.set("")
+    app.model_selector.set("")
+    app.model_selector["values"] = []
+    app.layer_selector.set("")
+    app.layer_selector["values"] = []
+    enable_controls(app, False)
+
+
+__all__ = ["on_dataset_selected", "load_model_and_data", "refresh_datasets"]

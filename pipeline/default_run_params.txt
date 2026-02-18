@@ -1,0 +1,15 @@
+{
+  "dataset": {
+    "num_images": 20000,
+    "image_size": 30,
+    "num_classes": 6,
+    "color_mode": "random"
+  },
+  "train_params": {
+    "num_epochs": 10,
+    "batch_size": 64,
+    "learning_rate": 0.001
+  },
+  "checkpoint_interval": 5,
+  "name": "default_run"
+}

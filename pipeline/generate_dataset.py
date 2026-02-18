@@ -7,9 +7,10 @@ import zipfile
 import io
 import datetime
 import math
+from pathlib import Path
 
-# import assitant module
-from experiments.shapes import get_random_shape_function, SHAPE_IDS
+# import assistant module
+from pipeline.shapes import get_random_shape_function, SHAPE_IDS
 
 def color_distance(c1, c2):
     """calculate the Euclidian distance between colors ins RGB space."""
@@ -60,13 +61,16 @@ def generate_data(num_images, img_size, color_mode='random'):
     if color_mode not in valid_modes:
         raise ValueError(f"color_mode must be one of {sorted(valid_modes)}, got '{color_mode}'.")
 
-    timestamp = datetime.datetime.now().strftime("%d%m%y_%H%M")
+    # Use yymmdd to keep directories naturally sorted by date.
+    timestamp = datetime.datetime.now().strftime("%y%m%d_%H%M")
     mode_suffix = f"_{color_mode}" if color_mode != 'random' else ''
-    output_parent_dir = f"{timestamp}"
-    os.makedirs(output_parent_dir, exist_ok=True)
+    base_dir = Path("trained_models")
+    base_dir.mkdir(exist_ok=True)
+    output_parent_dir = base_dir / f"{timestamp}"
+    output_parent_dir.mkdir(exist_ok=True)
 
-    output_images_path = os.path.join(output_parent_dir, "images.zip")
-    output_labels_path = os.path.join(output_parent_dir, "labels.zip")
+    output_images_path = output_parent_dir / "images.zip"
+    output_labels_path = output_parent_dir / "labels.zip"
 
     print(f"Saved in: '{output_parent_dir}' (color_mode={color_mode})")
 
@@ -76,12 +80,12 @@ def generate_data(num_images, img_size, color_mode='random'):
                 generate_and_add_to_zip(i, images_zip, labels_zip, img_size, color_mode=color_mode)
 
     print()
-    print("Sucess to generating shapes!")
-    with open(os.path.join(output_parent_dir, 'shape_ids.txt'), 'w') as f:
+    print("Finished generating shapes.")
+    with open(output_parent_dir / 'shape_ids.txt', 'w') as f:
         for name, idx in SHAPE_IDS.items():
             f.write(f"{idx}: {name}\n")
 
-    return output_parent_dir
+    return str(output_parent_dir)
 
 
 if __name__ == "__main__":

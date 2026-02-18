@@ -59,22 +59,34 @@ def update_input_panel(app) -> None:
 
         image = dataset_service.read_image(state.images_zip, filename)
 
+        # Determine dominant colors to set background and labels.
+        arr = np.array(image)
+        flat = arr.reshape(-1, 3)
+        colors, counts = np.unique(flat, axis=0, return_counts=True)
+        order = np.argsort(counts)[::-1]
+        bg_rgb = tuple(int(x) for x in colors[order[0]]) if len(order) > 0 else (0, 0, 0)
+        shape_rgb = tuple(int(x) for x in colors[order[1]]) if len(order) > 1 else bg_rgb
+
         # --- Main Image Display ---
         app.image_canvas.update_idletasks()
         canvas_width = app.image_canvas.winfo_width() or 280
         canvas_height = app.image_canvas.winfo_height() or 280
         new_size = min(canvas_width, canvas_height)
+        offset_x = max((canvas_width - new_size) // 2, 0)
+        offset_y = max((canvas_height - new_size) // 2, 0)
         resized = image.resize((new_size, new_size), Image.NEAREST)
 
+        bg_hex = "#{:02x}{:02x}{:02x}".format(*bg_rgb)
+        app.image_canvas.configure(bg=bg_hex)
         tk_image = ImageTk.PhotoImage(resized)
         app.image_canvas.delete("all")
-        app.image_canvas.create_image(0, 0, image=tk_image, anchor="nw")
+        app.image_canvas.create_image(offset_x, offset_y, image=tk_image, anchor="nw")
         state.tk_main_image = tk_image # Store reference
 
         if app.show_grid_var.get():
-            draw_pixel_grid(app.image_canvas, image.size, (new_size, new_size), (0, 0))
+            draw_pixel_grid(app.image_canvas, image.size, (new_size, new_size), (offset_x, offset_y))
             
-        # --- NEW: Channel Image Display ---
+        # --- Channel Image Display ---
         _update_channel_canvases(app, image)
 
         if not hasattr(state, 'device'):
@@ -90,14 +102,6 @@ def update_input_panel(app) -> None:
         label_id = int(state.labels_zip.read(filename.replace(".png", ".txt")).decode())
         app.label_var.set(f"True Label: {label_id} ({state.class_map.get(label_id, '?')})")
         app.pred_var.set(f"Prediction: {pred_id.item()} ({state.class_map.get(pred_id.item(), '?')})")
-        
-        arr = np.array(image)
-        flat = arr.reshape(-1, 3)
-        colors, counts = np.unique(flat, axis=0, return_counts=True)
-        order = np.argsort(counts)[::-1]
-        
-        bg_rgb = tuple(int(x) for x in colors[order[0]]) if len(order) > 0 else (0, 0, 0)
-        shape_rgb = tuple(int(x) for x in colors[order[1]]) if len(order) > 1 else bg_rgb
 
         app.shape_color_var.set(f"Shape Color: {shape_rgb}")
         app.bg_color_var.set(f"Background Color: {bg_rgb}")

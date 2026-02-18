@@ -1,0 +1,48 @@
+{
+  "status": "running",
+  "mode": "random",
+  "current_run_index": 0,
+  "runs": [
+    {
+      "name": "default_run",
+      "dataset": {
+        "num_images": 20000,
+        "image_size": 30,
+        "num_classes": 6,
+        "color_mode": "random"
+      },
+      "train_params": {
+        "num_epochs": 10,
+        "batch_size": 64,
+        "learning_rate": 0.001
+      },
+      "cnn_arch": {
+        "cnn_depth": 2,
+        "base_width": 128,
+        "kernel_size": 3,
+        "normalization": "none",
+        "pooling": "avg"
+      },
+      "fcnn_arch": {
+        "fc_layers": 3,
+        "dropout": 0.34,
+        "fc_hidden_sizes": [
+          256,
+          256,
+          512
+        ]
+      },
+      "color_mode": "random",
+      "dataset_path": "trained_models\\260217_2102",
+      "model_save_path": "trained_models\\260217_2102",
+      "checkpoint_interval": 5,
+      "status": "running",
+      "epochs_completed": 2,
+      "total_epochs": 10,
+      "last_checkpoint": "trained_models\\260217_2102\\checkpoint_last.pth",
+      "best_val_acc": 55.65,
+      "mode": "random"
+    }
+  ],
+  "updated_at": "2026-02-17T21:03:39.313686"
+}

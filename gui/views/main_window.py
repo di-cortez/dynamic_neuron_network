@@ -1,8 +1,11 @@
 from __future__ import annotations
 
+# Tkinter base widgets and variables.
 import tkinter as tk
+# ttk provides themed Tk widgets (Frame, Button, Combobox, etc.).
 from tkinter import ttk
-from pathlib import Path # Import Pathlib
+# Path from pathlib for filesystem-safe path handling.
+from pathlib import Path
 
 from core.utils import find_datasets
 from gui.controllers.event_wiring import setup_callbacks
@@ -56,6 +59,7 @@ class Application(ttk.Frame):
         self.layer_selector = self.top_bar.layer_selector
         self.cnn_radio = self.top_bar.cnn_radio
         self.fc_radio = self.top_bar.fc_radio
+        self.refresh_button = self.top_bar.refresh_button
 
         main_frame = ttk.Frame(self)
         main_frame.pack(fill="both", expand=True)
@@ -100,16 +104,14 @@ class Application(ttk.Frame):
         )
         self.detail_panel.grid(row=0, column=0, sticky="nsew")
 
-        # --- MODIFICATION: Pass state and icon path ---
         # Get path to 'output_icons_FC' relative to this file
         icon_path = Path(__file__).parent / "output_icons_FC"
         
         self.fc_panel = FCViewPanel(
             main_frame, 
             icon_dir_path=icon_path, 
-            app_state=self.state  # <-- RENAMED from 'state' to 'app_state'
+            app_state=self.state
         )
-        # --- END MODIFICATION ---
 
         # Attribute aliases expected by controller functions
         self.image_canvas = self.input_panel.image_canvas

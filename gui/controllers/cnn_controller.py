@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 from PIL import Image, ImageTk
+# ttk provides themed Tk widgets (Frame, Button, Combobox, etc.).
 from tkinter import ttk
 
 from gui.widgets.feature_map_canvas import visualize_feature_maps
@@ -66,23 +67,32 @@ def update_cnn_view(app) -> None:
     )
 
     if 0 <= state.selected_filter_index < feature_maps.shape[0]:
-            update_activation_detail(
-                app, 
-                feature_maps, 
-                state.selected_filter_index,
-                norm_min.item(),
-                norm_max.item()
+        update_activation_detail(
+            app,
+            feature_maps,
+            state.selected_filter_index,
+            norm_min.item(),
+            norm_max.item()
+        )
+        # --- UPDATED: Call new KernelPanel function ---
+        if "conv" in layer_name:
+            app.kernel_panel_frame.show_kernel_weights(
+                state,
+                layer_name,
+                state.selected_filter_index
             )
-            # --- UPDATED: Call new KernelPanel function ---
+        else:
+            app.kernel_panel_frame.show_placeholder()
+    else:
+        # Default to the first filter when none is selected, mirroring the initial dataset auto-load.
+        if feature_maps.shape[0] > 0:
+            state.selected_filter_index = 0
+            update_activation_detail(app, feature_maps, 0, norm_min.item(), norm_max.item())
             if "conv" in layer_name:
-                app.kernel_panel_frame.show_kernel_weights(
-                    state, 
-                    layer_name, 
-                    state.selected_filter_index
-                )
+                app.kernel_panel_frame.show_kernel_weights(state, layer_name, 0)
             else:
                 app.kernel_panel_frame.show_placeholder()
-    else:
+        else:
             update_activation_detail(app, None, -1, norm_min.item(), norm_max.item())
             app.kernel_panel_frame.show_placeholder()
             
@@ -160,4 +170,3 @@ def on_detail_canvas_resize(app, _event=None) -> None:
     norm_max = getattr(app.state, 'last_detail_norm_max', 1.0)
     
     update_activation_detail(app, maps, index, norm_min, norm_max)
-
