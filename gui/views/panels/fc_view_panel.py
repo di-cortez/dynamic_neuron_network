@@ -1,4 +1,6 @@
+# Tkinter base widgets and variables.
 import tkinter as tk
+# ttk provides themed Tk widgets (Frame, Button, Combobox, etc.).
 from tkinter import ttk
 from functools import partial
 # We need to import the new icon factory
@@ -21,7 +23,7 @@ class FCViewPanel(ttk.Frame):
         # --- END MODIFICATION ---
 
         # --- Variable to hold the threshold value ---
-        self.edge_threshold_var = tk.DoubleVar(value = 0.03)
+        self.edge_threshold_var = tk.DoubleVar(value = 0.7)
 
         self.selected_neurons = {}  # Maps layer_name -> selected_neuron_index
         self.layer_neuron_counts = {} # Maps layer_name -> total number of neurons

@@ -15,11 +15,13 @@ venv/
 # Model artifacts
 *.pth
 *_accuracy.png
+trained_models/
 
 # Logs & misc
 *.log
 .DS_Store
 Thumbs.db
+AGENTS.md
 
 # Python tooling
 pip-wheel-metadata/

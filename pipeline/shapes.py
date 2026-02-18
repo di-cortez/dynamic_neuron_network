@@ -75,7 +75,6 @@ def draw_triangle(draw, img_size, color, **kwargs):
         draw.polygon([p1, p2, p3], fill=color)
         return "triangle"
 
-    from. import draw_rectangle
     return draw_rectangle(draw, img_size, color)
 
 def draw_rhombus(draw, img_size, color, **kwargs):
@@ -88,7 +87,6 @@ def draw_rhombus(draw, img_size, color, **kwargs):
     max_hf_h = min(center_y, img_size - center_y) - 1
 
     if max_hf_w < 3 or max_hf_h < 3:
-        from . import draw_rectangle
         return draw_rectangle(draw, img_size, color)
     # half width and height
     half_w = np.random.randint(3, max_hf_w + 1)

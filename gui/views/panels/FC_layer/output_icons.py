@@ -8,7 +8,7 @@ from typing import Dict
 import numpy as np
 from PIL import Image, ImageColor, ImageDraw, ImageTk
 
-from experiments.shapes import SHAPE_FUNCTIONS, SHAPE_IDS
+from pipeline.shapes import SHAPE_FUNCTIONS, SHAPE_IDS
 
 _DRAW_SIZE = 72
 _DEFAULT_ICON_SIZE = 34

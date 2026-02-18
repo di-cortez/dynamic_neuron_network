@@ -3,29 +3,37 @@ from __future__ import annotations
 
 import glob
 import os
+from pathlib import Path
 from typing import Dict, List, Set
 
 
-def find_datasets(base_path: str = ".") -> List[str]:
-    """Return dataset directories under ``base_path`` (non-hidden, non-files)."""
-    excluded_dirs: Set[str] = {'gui', 'core', '__pycache__', '.git', '.venv'}
-    dataset_dirs = []
-    try:
-        for entry in os.scandir(base_path):
-            if (entry.is_dir() and 
-                entry.name not in excluded_dirs):
-                dataset_dirs.append(entry.name)
-                
-    except FileNotFoundError:
+def find_datasets(base_path: str = "trained_models") -> List[str]:
+    """
+    Return dataset directories under ``base_path`` (non-hidden, non-files).
+    Only keeps directories that look like a dataset (images.zip + labels.zip).
+    """
+    base_dir = Path(base_path)
+    if not base_dir.exists():
         return []
-        
+
+    excluded_dirs: Set[str] = {'__pycache__', '.git', '.venv'}
+    dataset_dirs = []
+    for entry in base_dir.iterdir():
+        if not entry.is_dir() or entry.name in excluded_dirs:
+            continue
+        if (entry / "images.zip").exists() and (entry / "labels.zip").exists():
+            dataset_dirs.append(str(entry))
+
     return sorted(dataset_dirs)
 
 
 def find_models_in_dataset(dataset_path: str) -> List[str]:
-    """Return absolute paths to ``.pth`` files inside ``dataset_path``."""
-    pattern = os.path.join(dataset_path, "*.pth")
-    return sorted(glob.glob(pattern))
+    """
+    Return absolute paths to ``.pth`` files inside ``dataset_path`` (recursively),
+    since checkpoints now live in nested ``model_<timestamp>/`` folders.
+    """
+    pattern = os.path.join(dataset_path, "**", "*.pth")
+    return sorted(glob.glob(pattern, recursive=True))
 
 
 def load_class_map(dataset_path: str, filename: str = "shape_ids.txt") -> Dict[int, str]:

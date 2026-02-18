@@ -5,6 +5,7 @@ Draws the un-flattened feature maps as a series of 2D grids,
 and calculates coordinates for the subsampled neurons.
 """
 from __future__ import annotations
+# Tkinter base widgets and variables.
 import tkinter as tk
 from typing import Dict, List, Sequence, Tuple, Optional
 import numpy as np

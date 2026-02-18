@@ -2,11 +2,12 @@
 from __future__ import annotations
 
 from gui.controllers import main_controller, cnn_controller, navigation_controller
-from gui.controllers.dataset_controller import load_model_and_data, on_dataset_selected
+from gui.controllers.dataset_controller import load_model_and_data, on_dataset_selected, refresh_datasets
 
 
 def setup_callbacks(app) -> None:
     app.dataset_selector.bind("<<ComboboxSelected>>", lambda event: on_dataset_selected(app, event))
+    app.refresh_button.config(command=lambda: refresh_datasets(app))
     app.model_selector.bind("<<ComboboxSelected>>", lambda event: load_model_and_data(app))
 
     app.cnn_radio.config(command=lambda: main_controller.populate_layer_selector(app))

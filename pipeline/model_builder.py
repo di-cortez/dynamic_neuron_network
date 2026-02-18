@@ -14,16 +14,17 @@ class DynamicCNN(nn.Module):
         self.arch_spec = arch_spec
         self.img_size = img_size
         self.num_classes = num_classes
+        self.cnn_config = arch_spec.get('cnn_arch', arch_spec)  # fallback to flat spec
+        self.fcnn_config = arch_spec.get('fcnn_arch', arch_spec) # fallback to flat spec
         
         # Dictionaries for the explorer
         self.activations = {} 
         self.layer_registry = {} # New: Maps simple names to layer modules
 
         # --- Get parameters from spec ---
-        self.cnn_depth = self.arch_spec.get('cnn_depth', 3)
-        self.use_batchnorm = self.arch_spec.get('normalization', 'none') == 'batchnorm'
-        self.pool_type = self.arch_spec.get('pooling', 'max')
-        self.use_residuals = self.arch_spec.get('residuals', False) and self.cnn_depth >= 3
+        self.cnn_depth = self.cnn_config.get('cnn_depth', 3)
+        self.use_batchnorm = self.cnn_config.get('normalization', 'none') == 'batchnorm'
+        self.pool_type = self.cnn_config.get('pooling', 'max')
         self.pool_stride = 2 if self.pool_type in ['max', 'avg'] else 1
 
         # --- Build Modules ---
@@ -35,13 +36,21 @@ class DynamicCNN(nn.Module):
         self.fc_layers = nn.ModuleDict()
         self._build_fc_head()
 
+    def _get_cnn(self, key: str, default):
+        """Fetch CNN arch config with backward-compatible fallback."""
+        return self.cnn_config.get(key, self.arch_spec.get(key, default))
+
+    def _get_fc(self, key: str, default):
+        """Fetch FC arch config with backward-compatible fallback."""
+        return self.fcnn_config.get(key, self.arch_spec.get(key, default))
+
     def _build_cnn_features(self):
         """
         Creates the stack of convolutional layers and populates the layer_registry.
         """
         in_channels = 3
-        current_width = self.arch_spec.get('base_width', 64)
-        kernel_size = self.arch_spec.get('kernel_size', 3)
+        current_width = self._get_cnn('base_width', 64)
+        kernel_size = self._get_cnn('kernel_size', 3)
         padding = 0
         
         for i in range(1, self.cnn_depth + 1):
@@ -74,40 +83,12 @@ class DynamicCNN(nn.Module):
                 self.cnn_layers[pool_name] = nn.AvgPool2d(kernel_size=2)
                 self.layer_registry[pool_name] = self.cnn_layers[pool_name] # Add to registry
 
-            # --- Residual Shortcut Connection ---
-            if self.use_residuals:
-                shortcut_name = f'shortcut{i}'
-                shortcut_layers = []
-
-                if self.pool_type in ['max', 'avg']:
-                    # If main path pools, shortcut path must pool too.
-                    shortcut_layers.append(nn.AvgPool2d(kernel_size=2, stride=2))
-
-                if in_channels != out_channels:
-                    # 1x1 conv to match channel dimensions
-                    shortcut_layers.append(nn.Conv2d(
-                        in_channels, out_channels, kernel_size=1, stride=1, bias=False
-                    ))
-
-                if not shortcut_layers and self.pool_type not in ['max', 'avg']:
-                    # If no channel change AND no pooling, shortcut is direct
-                    self.cnn_layers[shortcut_name] = nn.Identity()
-                elif not shortcut_layers and self.pool_type in ['max', 'avg']:
-                    # Just pooling, no channel change
-                     self.cnn_layers[shortcut_name] = nn.AvgPool2d(kernel_size=2, stride=2)
-                else:
-                    # Channel change OR (channel change + pooling)
-                    self.cnn_layers[shortcut_name] = nn.Sequential(*shortcut_layers)
-                
-                self.layer_registry[shortcut_name] = self.cnn_layers[shortcut_name] # Add to registry
-
-
             in_channels = out_channels
             current_width *= 2
 
     def _forward_features(self, x: torch.Tensor) -> torch.Tensor:
         """
-        A custom forward pass for the feature extractor to handle residual logic.
+        A custom forward pass for the feature extractor.
         """
         for i in range(1, self.cnn_depth + 1):
             x_input = x 
@@ -128,37 +109,6 @@ class DynamicCNN(nn.Module):
                 x = self.cnn_layers[pool_name](x)
                 self.activations[pool_name] = x
 
-            # --- Residual Connection (ADD) ---
-            if self.use_residuals:
-                shortcut_name = f'shortcut{i}'
-                x_shortcut = self.cnn_layers[shortcut_name](x_input)
-                
-                # --- NEW FIX ---
-                # If shapes don't match (due to padding=0 in conv), 
-                # pad the smaller tensor 'x' to match the 'x_shortcut'
-                if x_shortcut.shape != x.shape:
-                    # x is smaller, x_shortcut is larger
-                    # We need to pad x to match x_shortcut
-                    diff_h = x_shortcut.shape[2] - x.shape[2]
-                    diff_w = x_shortcut.shape[3] - x.shape[3]
-
-                    # F.pad format: (pad_left, pad_right, pad_top, pad_bottom)
-                    padding = (
-                        diff_w // 2, diff_w - diff_w // 2, # Left, Right
-                        diff_h // 2, diff_h - diff_h // 2  # Top, Bottom
-                    )
-                    
-                    # Pad 'x' (the smaller tensor) with zeros
-                    x_padded = F.pad(x, padding, "constant", 0)
-                    
-                    # Now the addition will work
-                    x = x_padded + x_shortcut
-                else:
-                    # Shapes match, just add
-                    x = x + x_shortcut 
-                
-                self.activations[f'residual_add{i}'] = x # This key will appear in the list
-
             # --- Activation ---
             relu_name = f'relu{i}' # Note: This is just a key, not a module
             x = F.relu(x)
@@ -178,16 +128,13 @@ class DynamicCNN(nn.Module):
 
     def _build_fc_head(self):
         """ Creates the stack of fully-connected layers and populates the registry. """
-        fc_layers_count = self.arch_spec.get('fc_layers', 2)
-        fc_hidden_sizes = self.arch_spec.get('fc_hidden_sizes', [128, 128])
-        dropout_rate = self.arch_spec.get('dropout', 0.0)
+        fc_layers_count = self._get_fc('fc_layers', 2)
+        dropout_rate = self._get_fc('dropout', 0.0)
+        fc_hidden_sizes = self.fcnn_config.get('fc_hidden_sizes', self.arch_spec.get('fc_hidden_sizes'))
 
-        if 'fc_hidden_sizes' not in self.arch_spec:
-             print("Warning: 'fc_hidden_sizes' not in spec, using default.")
-             # Build a default list based on fc_layers_count
-             fc_hidden_sizes = [128] * fc_layers_count
-        else:
-             fc_hidden_sizes = self.arch_spec['fc_hidden_sizes']
+        if not fc_hidden_sizes:
+            print("Warning: 'fc_hidden_sizes' not in spec, using default.")
+            fc_hidden_sizes = [128] * fc_layers_count
 
         if len(fc_hidden_sizes) != fc_layers_count:
             raise ValueError(
@@ -234,4 +181,3 @@ class DynamicCNN(nn.Module):
             self.activations[layer_name] = x
 
         return x
-

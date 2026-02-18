@@ -1,0 +1,46 @@
+{
+  "runs": [
+    {
+      "name": "run_one",
+      "dataset": {
+        "num_images": 1500,
+        "image_size": 30,
+        "color_mode": "random"
+      },
+      "train_params": {
+        "num_epochs": 2,
+        "batch_size": 64,
+        "learning_rate": 0.001
+      },
+      "checkpoint_interval": 1
+    },
+    {
+      "name": "run_two",
+      "dataset": {
+        "num_images": 1500,
+        "image_size": 30,
+        "color_mode": "pure"
+      },
+      "train_params": {
+        "num_epochs": 2,
+        "batch_size": 64,
+        "learning_rate": 0.0008
+      },
+      "checkpoint_interval": 1
+    },
+    {
+      "name": "run_three",
+      "dataset": {
+        "num_images": 1500,
+        "image_size": 30,
+        "color_mode": "random"
+      },
+      "train_params": {
+        "num_epochs": 2,
+        "batch_size": 64,
+        "learning_rate": 0.0006
+      },
+      "checkpoint_interval": 1
+    }
+  ]
+}

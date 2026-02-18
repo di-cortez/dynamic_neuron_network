@@ -1,7 +1,9 @@
 """Panel displaying a single activation map with detail overlays."""
 from __future__ import annotations
 
+# Tkinter base widgets and variables.
 import tkinter as tk
+# ttk provides themed Tk widgets (Frame, Button, Combobox, etc.).
 from tkinter import ttk
 
 
@@ -9,7 +11,7 @@ class DetailPanel(ttk.LabelFrame):
     def __init__(self, parent, *, show_grid_var: tk.BooleanVar, stats_var: tk.StringVar) -> None:
         super().__init__(parent, text="Activation Detail", padding=5)
 
-        self.canvas = tk.Canvas(self, bg="gray10")
+        self.canvas = tk.Canvas(self, bg="gray10", highlightthickness=0, bd=0, relief="flat")
         self.canvas.pack(fill="x", expand=True, pady=(0, 5))
 
         controls = ttk.Frame(self)

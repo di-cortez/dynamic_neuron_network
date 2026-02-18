@@ -1,7 +1,9 @@
 """Input panel containing image preview and metadata labels."""
 from __future__ import annotations
 
+# Tkinter base widgets and variables.
 import tkinter as tk
+# ttk provides themed Tk widgets (Frame, Button, Combobox, etc.).
 from tkinter import ttk
 
 
@@ -42,7 +44,7 @@ class InputPanel(ttk.LabelFrame):
         self.shape_selector.pack(side="left")
 
         # --- Main canvas for the combined RGB image ---
-        self.image_canvas = tk.Canvas(self, borderwidth=2, relief="solid", bg="black")
+        self.image_canvas = tk.Canvas(self, bg="black")
         self.image_canvas.pack(pady=5, fill="both", expand=True)
 
         # --- Frame for the RGB channel canvases ---
